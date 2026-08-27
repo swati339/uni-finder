@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "uni-finder": {
+      "command": "/Users/swatidutta/.local/bin/uv",
+      "args": ["run", "uni-finder"],
+      "cwd": "/Users/swatidutta/Documents/personal projects/Uni-finder"
+    }
+  }
+}

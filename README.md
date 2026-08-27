@@ -1,8 +1,8 @@
 # uni-finder
 
-An MCP server that reads a student's CV, finds US professors whose research
-matches their interests, and drafts + schedules TA/RA funded Master's
-outreach emails.
+An MCP server (plus a small Gradio UI) that reads a student's CV, finds US
+professors whose research matches their interests, and drafts + schedules
+TA/RA funded Master's outreach emails.
 
 ## Architecture
 
@@ -16,9 +16,11 @@ src/uni_finder/
     ports/           Protocols: LLMPort, ProfessorSearchPort, EmailSenderPort,
                       SchedulerPort, EmailRepositoryPort, CVParserPort
     services/        use cases: CVService, MatchingService, OutreachService
+  composition.py     wires adapters into ports, ports into services (once)
   adapters/
     inbound/
-      mcp_server.py  FastMCP tool definitions + composition root
+      mcp_server.py  FastMCP tool definitions
+      gradio_app.py  small browser UI - same services, different front door
     outbound/
       llm/           GeminiLLM (Gemini API)
       search/        OpenAlexProfessorSearch (free, no key)
@@ -49,8 +51,13 @@ writing one new class that satisfies the relevant port - no changes to
    - `OPENALEX_MAILTO` - any email, puts you in OpenAlex's faster "polite pool"
    - `DATABASE_URL` - if different from the Docker command above
 4. Install dependencies: `uv sync`
-5. Run the MCP server: `uv run uni-finder` (stdio transport - point your MCP
-   client, e.g. Claude Code's `mcp` config, at this command)
+5. Run either front door:
+   - MCP server: `uv run uni-finder` (stdio transport - point your MCP
+     client, e.g. Claude Code's `mcp` config, at this command)
+   - Browser UI: `uv run uni-finder-ui` - opens a local Gradio app with
+     tabs for parsing a CV, searching professors, drafting/scheduling an
+     email, and viewing send status. Both front doors share the same
+     Postgres data and application services.
 
 ## Tools exposed
 

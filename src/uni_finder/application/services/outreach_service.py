@@ -9,6 +9,8 @@ from uni_finder.domain.models import CandidateProfile, EmailDraft, EmailStatus, 
 
 
 class OutreachService:
+    MAX_BATCH_SIZE = 10
+
     def __init__(
         self,
         llm: LLMPort,
@@ -38,6 +40,16 @@ class OutreachService:
         self._repository.save(draft)
         return draft
 
+    async def create_drafts(
+        self, candidate: CandidateProfile, professors: list[Professor]
+    ) -> list[EmailDraft]:
+        if len(professors) > self.MAX_BATCH_SIZE:
+            raise ValueError(
+                f"Cannot draft more than {self.MAX_BATCH_SIZE} emails at once "
+                f"(got {len(professors)}). Split into smaller batches."
+            )
+        return [await self.create_draft(candidate, professor) for professor in professors]
+
     def schedule(self, draft_id: str, run_at: datetime) -> None:
         draft = self._repository.get(draft_id)
         if draft is None:
@@ -46,6 +58,10 @@ class OutreachService:
             draft_id, status=EmailStatus.SCHEDULED, scheduled_for=run_at
         )
         self._scheduler.schedule(draft_id, run_at)
+
+    def schedule_many(self, draft_ids: list[str], run_at: datetime) -> None:
+        for draft_id in draft_ids:
+            self.schedule(draft_id, run_at)
 
     def cancel(self, draft_id: str) -> None:
         self._scheduler.cancel(draft_id)
@@ -65,3 +81,6 @@ class OutreachService:
 
     def list_all(self) -> list[EmailDraft]:
         return self._repository.list_all()
+
+    def get_draft(self, draft_id: str) -> EmailDraft | None:
+        return self._repository.get(draft_id)

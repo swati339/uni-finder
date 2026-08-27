@@ -6,7 +6,7 @@ class Settings(BaseSettings):
 
     # Gemini (https://aistudio.google.com/apikey - free tier)
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.6-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     # SMTP (Gmail: smtp.gmail.com, port 587, app password)
     smtp_host: str = "smtp.gmail.com"

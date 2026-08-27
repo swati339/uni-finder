@@ -24,6 +24,23 @@ def _extract_json(text: str) -> dict:
     return json.loads(match.group(0))
 
 
+def _stringify_list(items: object) -> list[str]:
+    """Some models return list items as strings, others as small objects
+    (e.g. {"role": ..., "detail": ...}) despite the prompt asking for plain
+    strings - normalize either shape rather than trusting the model."""
+    if not isinstance(items, list):
+        return []
+    result = []
+    for item in items:
+        if isinstance(item, str):
+            result.append(item)
+        elif isinstance(item, dict):
+            result.append(" - ".join(str(v) for v in item.values() if v))
+        elif item is not None:
+            result.append(str(item))
+    return result
+
+
 class GeminiLLM:
     def __init__(self, api_key: str | None = None, model: str | None = None) -> None:
         self._client = genai.Client(api_key=api_key or settings.gemini_api_key)
@@ -38,26 +55,33 @@ class GeminiLLM:
         return response.text or ""
 
     async def extract_candidate_profile(
-        self, cv_text: str, contact_email: str
+        self, cv_text: str, contact_email: str = ""
     ) -> CandidateProfile:
         system = (
-            "You extract structured data from a student's CV. "
+            "You extract structured data from a student's CV. Use ONLY information "
+            "explicitly present in the CV text below - never infer, guess, or invent "
+            "a plausible-sounding value for a field that isn't stated. If a field "
+            "cannot be determined from the text, return an empty string or empty list "
+            "for it rather than fabricating one. "
             "Respond with ONLY a JSON object with keys: "
-            "full_name, degree_target, research_interests (list of short topic strings), "
-            "skills (list), publications (list), education (list), experience (list). "
+            "full_name, email (the candidate's own email address as written in the CV, "
+            "or empty string if none appears), degree_target, "
+            "research_interests, skills, publications, education, and experience must "
+            "each be a list of plain strings (one short sentence per item) - never a "
+            "list of objects. "
             "No prose, no markdown fences."
         )
         raw = await self._complete(system, cv_text)
         data = _extract_json(raw)
         return CandidateProfile(
             full_name=data.get("full_name", ""),
-            email=contact_email,
+            email=(contact_email or "").strip() or data.get("email", ""),
             degree_target=data.get("degree_target", ""),
-            research_interests=data.get("research_interests", []),
-            skills=data.get("skills", []),
-            publications=data.get("publications", []),
-            education=data.get("education", []),
-            experience=data.get("experience", []),
+            research_interests=_stringify_list(data.get("research_interests")),
+            skills=_stringify_list(data.get("skills")),
+            publications=_stringify_list(data.get("publications")),
+            education=_stringify_list(data.get("education")),
+            experience=_stringify_list(data.get("experience")),
             raw_text=cv_text,
         )
 
@@ -85,8 +109,10 @@ class GeminiLLM:
         system = (
             "You write concise, specific, respectful cold outreach emails from a "
             "prospective grad student to a professor, expressing interest in TA/RA "
-            "funded Master's opportunities. Ground claims only in the provided facts - "
-            "never invent publications, experience, or funding details. "
+            "funded Master's opportunities. Use ONLY the candidate and professor facts "
+            "given below - never invent publications, experience, skills, personal "
+            "details, or funding information that wasn't explicitly provided. If a "
+            "detail is missing, simply omit it rather than making one up. "
             'Respond with ONLY a JSON object: {"subject": "...", "body": "..."}. '
             "Body should be under 200 words, plain text, no markdown."
         )
